@@ -18,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { createPortal } from 'react-dom'
 import {
   createContext,
   useContext,
@@ -33,6 +34,11 @@ interface SortableItemContextValue {
 }
 
 const SortableItemContext = createContext<SortableItemContextValue | null>(null)
+
+const DROP_ANIMATION = {
+  duration: 200,
+  easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+}
 
 interface DragHandleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
@@ -106,7 +112,7 @@ export function SortableList<T extends { id: string }>({
   const [overId, setOverId] = useState<string | null>(null)
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   const activeIndex = activeId ? items.findIndex((item) => item.id === activeId) : -1
@@ -138,6 +144,12 @@ export function SortableList<T extends { id: string }>({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      autoScroll={{
+        threshold: { x: 0.08, y: 0.2 },
+        acceleration: 12,
+        interval: 5,
+        layoutShiftCompensation: { x: false, y: true },
+      }}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragCancel={() => {
@@ -160,9 +172,12 @@ export function SortableList<T extends { id: string }>({
           })}
         </div>
       </SortableContext>
-      <DragOverlay>
-        {activeItem ? <div className="sortable-overlay" aria-hidden="true">{renderOverlay(activeItem)}</div> : null}
-      </DragOverlay>
+      {typeof document !== 'undefined' && createPortal(
+        <DragOverlay adjustScale={false} dropAnimation={DROP_ANIMATION}>
+          {activeItem ? <div className="sortable-overlay" aria-hidden="true">{renderOverlay(activeItem)}</div> : null}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   )
 }
