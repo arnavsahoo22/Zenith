@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -8,11 +7,13 @@ import {
 } from 'react'
 import { Sky } from './components/Sky'
 import { Sheet } from './components/Sheet'
-import { TodayTaskRow } from './components/TaskRow'
+import { TaskDetail } from './components/TaskDetail'
+import { FutureTaskRow, TodayTaskRow } from './components/TaskRow'
+import { SortableList } from './components/SortableList'
+import { arrayMove } from '@dnd-kit/sortable'
 import {
   ArrowRightIcon,
   CalendarIcon,
-  CheckIcon,
   ChevronRightIcon,
   DownloadIcon,
   PlusIcon,
@@ -42,6 +43,7 @@ import type {
   LaterSection,
   LaterTask,
   NowTask,
+  TaskLocation,
   TabKey,
   ToastState,
   ZenithData,
@@ -50,10 +52,9 @@ import type {
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
-interface TaskEditorState {
+interface TaskDetailState {
   id: string
-  title: string
-  goalId: string | null
+  location: TaskLocation
 }
 
 interface ComingEditorState {
@@ -80,7 +81,7 @@ function App() {
   const [pullGoal, setPullGoal] = useState<string | null>(null)
   const [pullText, setPullText] = useState('')
   const [newGoal, setNewGoal] = useState('')
-  const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null)
+  const [taskDetail, setTaskDetail] = useState<TaskDetailState | null>(null)
   const [comingEditor, setComingEditor] = useState<ComingEditorState | null>(null)
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
@@ -93,6 +94,7 @@ function App() {
   const captureRef = useRef<HTMLInputElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
   const dayRef = useRef(localDateKey())
+  const taskDetailHistoryRef = useRef(false)
 
   useEffect(() => {
     dataRef.current = data
@@ -156,6 +158,16 @@ function App() {
     return () => window.removeEventListener('storage', syncOtherTabs)
   }, [])
 
+  useEffect(() => {
+    const dismissTaskDetailFromHistory = () => {
+      if (!taskDetailHistoryRef.current) return
+      taskDetailHistoryRef.current = false
+      setTaskDetail(null)
+    }
+    window.addEventListener('popstate', dismissTaskDetailFromHistory)
+    return () => window.removeEventListener('popstate', dismissTaskDetailFromHistory)
+  }, [])
+
   const commit = (recipe: (draft: ZenithData) => void) => {
     const next = cloneData(dataRef.current)
     recipe(next)
@@ -189,16 +201,43 @@ function App() {
     if ('vibrate' in navigator) navigator.vibrate(10)
   }
 
+  const openTaskDetail = (location: TaskLocation, id: string) => {
+    if (!taskDetailHistoryRef.current) {
+      window.history.pushState({ zenithTaskDetail: true }, '')
+      taskDetailHistoryRef.current = true
+    }
+    setTaskDetail({ location, id })
+  }
+
+  const closeTaskDetail = () => {
+    if (taskDetailHistoryRef.current) {
+      taskDetailHistoryRef.current = false
+      setTaskDetail(null)
+      window.history.back()
+    } else {
+      setTaskDetail(null)
+    }
+  }
+
   const addTask = (bucket: CaptureBucket, rawTitle: string, goalId: string | null = null) => {
     const title = rawTitle.trim()
     if (!title) return false
     const today = localDateKey()
     commit((draft) => {
       if (bucket === 'today') {
-        draft.now.push({ id: newId(), title, goalId, done: false, day: today, pinned: false })
+        draft.now.push({
+          id: newId(),
+          title,
+          goalId,
+          done: false,
+          notes: '',
+          subtasks: [],
+          day: today,
+          pinned: false,
+        })
         if (goalId) draft.pulled[goalId] = today
       } else {
-        draft[bucket].unshift({ id: newId(), title, done: false })
+        draft[bucket].unshift({ id: newId(), title, goalId, done: false, notes: '', subtasks: [] })
       }
     })
     haptic()
@@ -254,7 +293,14 @@ function App() {
   const pushToFuture = (task: NowTask) => {
     commitWithUndo('Moved to Future.', (draft) => {
       draft.now = draft.now.filter((item) => item.id !== task.id)
-      draft.later.unshift({ id: newId(), title: task.title, done: false })
+      draft.later.unshift({
+        id: task.id,
+        title: task.title,
+        goalId: task.goalId,
+        done: false,
+        notes: task.notes,
+        subtasks: task.subtasks,
+      })
     })
   }
 
@@ -264,39 +310,146 @@ function App() {
     })
   }
 
-  const saveTaskEditor = (event: FormEvent) => {
-    event.preventDefault()
-    if (!taskEditor?.title.trim()) return
-    commit((draft) => {
-      const task = draft.now.find((item) => item.id === taskEditor.id)
-      if (!task) return
-      const oldGoalId = task.goalId
-      task.title = taskEditor.title.trim()
-      task.goalId = taskEditor.goalId
-      if (taskEditor.goalId) draft.pulled[taskEditor.goalId] = localDateKey()
+  const removeCompletedGoal = (draft: ZenithData, task: NowTask) => {
+    if (!task.done || !task.goalId) return
+    const goalId = task.goalId
+    const today = localDateKey()
+    draft.wins[goalId] = Math.max(0, (draft.wins[goalId] || 0) - 1)
+    const stillMoved = draft.now.some(
+      (item) => item.id !== task.id && item.done && item.goalId === goalId,
+    )
+    if (!stillMoved) {
+      draft.touched[today] = (draft.touched[today] || []).filter((id) => id !== goalId)
+    }
+  }
 
-      if (task.done && oldGoalId !== taskEditor.goalId) {
-        const today = localDateKey()
-        if (oldGoalId) {
-          draft.wins[oldGoalId] = Math.max(0, (draft.wins[oldGoalId] || 0) - 1)
-          const oldGoalStillMoved = draft.now.some(
-            (item) => item.id !== task.id && item.done && item.goalId === oldGoalId,
-          )
-          if (!oldGoalStillMoved) {
-            draft.touched[today] = (draft.touched[today] || []).filter((id) => id !== oldGoalId)
-          }
+  const addCompletedGoal = (draft: ZenithData, task: NowTask) => {
+    if (!task.done || !task.goalId) return
+    const today = localDateKey()
+    draft.wins[task.goalId] = (draft.wins[task.goalId] || 0) + 1
+    draft.touched[today] = draft.touched[today] || []
+    if (!draft.touched[today].includes(task.goalId)) draft.touched[today].push(task.goalId)
+  }
+
+  const updateDetailTask = (recipe: (task: NowTask | LaterTask) => void) => {
+    const detail = taskDetail
+    if (!detail) return
+    commit((draft) => {
+      const task = detail.location === 'now'
+        ? draft.now.find((item) => item.id === detail.id)
+        : draft[detail.location].find((item) => item.id === detail.id)
+      if (task) recipe(task)
+    })
+  }
+
+  const updateDetailGoal = (goalId: string | null) => {
+    const detail = taskDetail
+    if (!detail) return
+    commit((draft) => {
+      if (detail.location === 'now') {
+        const task = draft.now.find((item) => item.id === detail.id)
+        if (!task || task.goalId === goalId) return
+        removeCompletedGoal(draft, task)
+        task.goalId = goalId
+        if (goalId) draft.pulled[goalId] = localDateKey()
+        addCompletedGoal(draft, task)
+        return
+      }
+
+      const task = draft[detail.location].find((item) => item.id === detail.id)
+      if (task) task.goalId = goalId
+    })
+  }
+
+  const moveDetailTask = (nextLocation: TaskLocation) => {
+    const detail = taskDetail
+    if (!detail || detail.location === nextLocation) return
+    commit((draft) => {
+      let moved: NowTask | LaterTask | undefined
+
+      if (detail.location === 'now') {
+        const index = draft.now.findIndex((item) => item.id === detail.id)
+        if (index < 0) return
+        const todayTask = draft.now[index]
+        moved = todayTask
+        removeCompletedGoal(draft, todayTask)
+        draft.now.splice(index, 1)
+      } else {
+        const source = draft[detail.location]
+        const index = source.findIndex((item) => item.id === detail.id)
+        if (index < 0) return
+        ;[moved] = source.splice(index, 1)
+      }
+
+      if (!moved) return
+      if (nextLocation === 'now') {
+        const todayTask: NowTask = {
+          id: moved.id,
+          title: moved.title,
+          goalId: moved.goalId,
+          done: moved.done,
+          notes: moved.notes,
+          subtasks: moved.subtasks,
+          day: localDateKey(),
+          pinned: false,
         }
-        if (taskEditor.goalId) {
-          draft.wins[taskEditor.goalId] = (draft.wins[taskEditor.goalId] || 0) + 1
-          draft.touched[today] = draft.touched[today] || []
-          if (!draft.touched[today].includes(taskEditor.goalId)) {
-            draft.touched[today].push(taskEditor.goalId)
-          }
-        }
+        draft.now.push(todayTask)
+        addCompletedGoal(draft, todayTask)
+      } else {
+        draft[nextLocation].unshift({
+          id: moved.id,
+          title: moved.title,
+          goalId: moved.goalId,
+          done: moved.done,
+          notes: moved.notes,
+          subtasks: moved.subtasks,
+        })
       }
     })
-    setTaskEditor(null)
-    showToast('Task updated.')
+    setTaskDetail({ ...detail, location: nextLocation })
+    haptic()
+  }
+
+  const addDetailSubtask = (title: string) => {
+    updateDetailTask((task) => {
+      task.subtasks.push({ id: newId(), title, done: false })
+    })
+  }
+
+  const toggleDetailSubtask = (subtaskId: string) => {
+    updateDetailTask((task) => {
+      const subtask = task.subtasks.find((item) => item.id === subtaskId)
+      if (subtask) subtask.done = !subtask.done
+    })
+    haptic()
+  }
+
+  const deleteDetailSubtask = (subtaskId: string) => {
+    updateDetailTask((task) => {
+      task.subtasks = task.subtasks.filter((item) => item.id !== subtaskId)
+    })
+  }
+
+  const reorderDetailSubtasks = (fromIndex: number, toIndex: number) => {
+    updateDetailTask((task) => {
+      task.subtasks = arrayMove(task.subtasks, fromIndex, toIndex)
+    })
+  }
+
+  const reorderToday = (fromIndex: number, toIndex: number) => {
+    commit((draft) => {
+      draft.now = arrayMove(draft.now, fromIndex, toIndex)
+    })
+  }
+
+  const reorderFuture = (
+    collection: 'later' | 'buy',
+    fromIndex: number,
+    toIndex: number,
+  ) => {
+    commit((draft) => {
+      draft[collection] = arrayMove(draft[collection], fromIndex, toIndex)
+    })
   }
 
   const completeFutureItem = (collection: 'later' | 'buy', item: LaterTask) => {
@@ -311,10 +464,12 @@ function App() {
     commitWithUndo('Moved to Today.', (draft) => {
       draft[collection] = draft[collection].filter((candidate) => candidate.id !== item.id)
       draft.now.push({
-        id: newId(),
+        id: item.id,
         title: item.title,
-        goalId: null,
+        goalId: item.goalId,
         done: false,
+        notes: item.notes,
+        subtasks: item.subtasks,
         day: localDateKey(),
         pinned: false,
       })
@@ -492,10 +647,6 @@ function App() {
     })
   }
 
-  const sortedToday = useMemo(
-    () => data.now.slice().sort((a, b) => Number(b.pinned) - Number(a.pinned)),
-    [data.now],
-  )
   const doneToday = data.now.filter((task) => task.done).length
   const today = localDateKey()
   const now = new Date()
@@ -508,6 +659,14 @@ function App() {
     .filter((item) => daysFromToday(item.date) >= 0)
   const nextUp = upcoming[0]
   const selectedGoal = data.goals.find((goal) => goal.id === pullGoal)
+  const detailTask = taskDetail
+    ? data[taskDetail.location].find((task) => task.id === taskDetail.id)
+    : undefined
+
+  useEffect(() => {
+    if (!taskDetail || detailTask) return
+    closeTaskDetail()
+  }, [detailTask, taskDetail])
 
   const changeTab = (next: TabKey) => {
     if (next === tab) return
@@ -523,7 +682,7 @@ function App() {
             {tab === 'today' && (
               <TodayScreen
                 data={data}
-                tasks={sortedToday}
+                tasks={data.now}
                 dateLine={dateLine}
                 reward={reward}
                 touchedToday={touchedToday}
@@ -537,7 +696,8 @@ function App() {
                 onToggle={toggleToday}
                 onPin={togglePin}
                 onMove={pushToFuture}
-                onEdit={(task) => setTaskEditor({ id: task.id, title: task.title, goalId: task.goalId })}
+                onOpenTask={(task) => openTaskDetail('now', task.id)}
+                onReorder={reorderToday}
                 onDelete={deleteToday}
                 onSelectGoal={(goalId) => {
                   setPullGoal(goalId)
@@ -566,6 +726,8 @@ function App() {
                 onToggle={completeFutureItem}
                 onDoToday={doToday}
                 onDelete={deleteFutureItem}
+                onOpenTask={(collection, task) => openTaskDetail(collection, task.id)}
+                onReorder={reorderFuture}
                 onAddComing={() => setComingEditor({ title: '', date: localDateKey() })}
                 onEditComing={(item) => setComingEditor({ id: item.id, title: item.title, date: item.date })}
                 onDeleteComing={deleteComing}
@@ -678,42 +840,23 @@ function App() {
           </form>
         </Sheet>
 
-        <Sheet open={!!taskEditor} eyebrow="TODAY" title="Edit task" onClose={() => setTaskEditor(null)}>
-          {taskEditor && (
-            <form onSubmit={saveTaskEditor}>
-              <input
-                autoFocus
-                value={taskEditor.title}
-                onChange={(event) => setTaskEditor({ ...taskEditor, title: event.target.value })}
-                className="form-field form-field--large"
-                aria-label="Task title"
-              />
-              <div className="field-label">GOAL</div>
-              <div className="choice-chips">
-                <button
-                  type="button"
-                  className={`choice-chip ${taskEditor.goalId === null ? 'is-active' : ''}`}
-                  onClick={() => setTaskEditor({ ...taskEditor, goalId: null })}
-                >
-                  None
-                </button>
-                {data.goals.map((goal) => (
-                  <button
-                    key={goal.id}
-                    type="button"
-                    className={`choice-chip ${taskEditor.goalId === goal.id ? 'is-active' : ''}`}
-                    style={{ '--goal-color': goal.color } as React.CSSProperties}
-                    onClick={() => setTaskEditor({ ...taskEditor, goalId: goal.id })}
-                  >
-                    <span className="goal-tag__dot" style={{ background: goal.color }} />
-                    {goal.name}
-                  </button>
-                ))}
-              </div>
-              <button className="primary-button primary-button--full" type="submit" disabled={!taskEditor.title.trim()}>Save task</button>
-            </form>
-          )}
-        </Sheet>
+        {taskDetail && detailTask && (
+          <TaskDetail
+            key={taskDetail.id}
+            task={detailTask}
+            location={taskDetail.location}
+            goals={data.goals}
+            onClose={closeTaskDetail}
+            onTitleChange={(title) => updateDetailTask((task) => { task.title = title })}
+            onNotesChange={(notes) => updateDetailTask((task) => { task.notes = notes })}
+            onGoalChange={updateDetailGoal}
+            onLocationChange={moveDetailTask}
+            onAddSubtask={addDetailSubtask}
+            onToggleSubtask={toggleDetailSubtask}
+            onDeleteSubtask={deleteDetailSubtask}
+            onReorderSubtasks={reorderDetailSubtasks}
+          />
+        )}
 
         <Sheet
           open={!!comingEditor}
@@ -807,7 +950,8 @@ interface TodayScreenProps {
   onToggle: (task: NowTask) => void
   onPin: (task: NowTask) => void
   onMove: (task: NowTask) => void
-  onEdit: (task: NowTask) => void
+  onOpenTask: (task: NowTask) => void
+  onReorder: (fromIndex: number, toIndex: number) => void
   onDelete: (task: NowTask) => void
   onSelectGoal: (goalId: string) => void
   onPullText: (value: string) => void
@@ -829,7 +973,8 @@ function TodayScreen({
   onToggle,
   onPin,
   onMove,
-  onEdit,
+  onOpenTask,
+  onReorder,
   onDelete,
   onSelectGoal,
   onPullText,
@@ -857,20 +1002,34 @@ function TodayScreen({
       <div className="today-content">
         <div className="date-line">{dateLine}</div>
 
-        <div className="task-list">
-          {tasks.map((task) => (
+        <SortableList
+          items={tasks}
+          className="task-list"
+          onReorder={onReorder}
+          renderOverlay={(task) => (
             <TodayTaskRow
-              key={task.id}
+              task={task}
+              goal={data.goals.find((goal) => goal.id === task.goalId)}
+              onToggle={() => {}}
+              onPin={() => {}}
+              onMove={() => {}}
+              onEdit={() => {}}
+              onDelete={() => {}}
+            />
+          )}
+        >
+          {(task) => (
+            <TodayTaskRow
               task={task}
               goal={data.goals.find((goal) => goal.id === task.goalId)}
               onToggle={() => onToggle(task)}
               onPin={() => onPin(task)}
               onMove={() => onMove(task)}
-              onEdit={() => onEdit(task)}
+              onEdit={() => onOpenTask(task)}
               onDelete={() => onDelete(task)}
             />
-          ))}
-        </div>
+          )}
+        </SortableList>
 
         {tasks.length === 0 && (
           <div className="empty-state empty-state--today">
@@ -943,6 +1102,8 @@ interface FutureScreenProps {
   onToggle: (collection: 'later' | 'buy', item: LaterTask) => void
   onDoToday: (collection: 'later' | 'buy', item: LaterTask) => void
   onDelete: (collection: 'later' | 'buy', item: LaterTask) => void
+  onOpenTask: (collection: 'later' | 'buy', item: LaterTask) => void
+  onReorder: (collection: 'later' | 'buy', fromIndex: number, toIndex: number) => void
   onAddComing: () => void
   onEditComing: (item: ComingItem) => void
   onDeleteComing: (item: ComingItem) => void
@@ -956,6 +1117,8 @@ function FutureScreen({
   onToggle,
   onDoToday,
   onDelete,
+  onOpenTask,
+  onReorder,
   onAddComing,
   onEditComing,
   onDeleteComing,
@@ -995,25 +1158,30 @@ function FutureScreen({
       <div key={section} className="future-content section--enter">
         {section !== 'coming' && (
           <>
-            <div className="future-list">
-              {list.map((item) => (
-                <article key={item.id} className={`future-row ${item.done ? 'future-row--done' : ''}`}>
-                  <button
-                    type="button"
-                    className="future-check"
-                    onClick={() => onToggle(collection, item)}
-                    aria-label={item.done ? `Mark ${item.title} incomplete` : `Complete ${item.title}`}
-                  >
-                    {item.done && <CheckIcon />}
-                  </button>
-                  <span className="future-row__title">{item.title}</span>
-                  <button type="button" className="do-today" onClick={() => onDoToday(collection, item)}>Do today</button>
-                  <button type="button" className="row-delete" onClick={() => onDelete(collection, item)} aria-label="Delete">
-                    <TrashIcon />
-                  </button>
-                </article>
-              ))}
-            </div>
+            <SortableList
+              items={list}
+              className="future-list"
+              onReorder={(fromIndex, toIndex) => onReorder(collection, fromIndex, toIndex)}
+              renderOverlay={(item) => (
+                <FutureTaskRow
+                  task={item}
+                  onToggle={() => {}}
+                  onOpen={() => {}}
+                  onDoToday={() => {}}
+                  onDelete={() => {}}
+                />
+              )}
+            >
+              {(item) => (
+                <FutureTaskRow
+                  task={item}
+                  onToggle={() => onToggle(collection, item)}
+                  onOpen={() => onOpenTask(collection, item)}
+                  onDoToday={() => onDoToday(collection, item)}
+                  onDelete={() => onDelete(collection, item)}
+                />
+              )}
+            </SortableList>
             {list.length === 0 && (
               <div className="empty-state empty-state--section">
                 <h2>{section === 'buy' ? 'Nothing to pick up.' : 'Nothing waiting.'}</h2>

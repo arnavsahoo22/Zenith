@@ -11,20 +11,29 @@ export interface Goal {
   y: number
 }
 
-export interface NowTask {
+export interface Subtask {
+  id: string
+  title: string
+  done: boolean
+}
+
+export interface TaskBase {
   id: string
   title: string
   goalId: string | null
   done: boolean
+  notes: string
+  subtasks: Subtask[]
+}
+
+export interface NowTask extends TaskBase {
   day: string
   pinned: boolean
 }
 
-export interface LaterTask {
-  id: string
-  title: string
-  done: boolean
-}
+export interface LaterTask extends TaskBase {}
+
+export type TaskLocation = 'now' | 'later' | 'buy'
 
 export interface ComingItem {
   id: string

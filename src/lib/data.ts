@@ -1,4 +1,4 @@
-import type { ZenithData } from '../types'
+import type { LaterTask, NowTask, Subtask, ZenithData } from '../types'
 
 export const STORAGE_KEY = 'zenith.v1'
 export const GOAL_CAP = 6
@@ -75,6 +75,43 @@ function objectRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
+function normalizeSubtasks(value: unknown): Subtask[] {
+  if (!Array.isArray(value)) return []
+  return value.map((item, index) => {
+    const raw = objectRecord(item)
+    return {
+      id: typeof raw.id === 'string' ? raw.id : `subtask-${index}-${newId()}`,
+      title: typeof raw.title === 'string' ? raw.title : '',
+      done: raw.done === true,
+    }
+  })
+}
+
+function normalizeTaskBase(value: unknown) {
+  const raw = objectRecord(value)
+  return {
+    id: typeof raw.id === 'string' ? raw.id : newId(),
+    title: typeof raw.title === 'string' ? raw.title : '',
+    goalId: typeof raw.goalId === 'string' ? raw.goalId : null,
+    done: raw.done === true,
+    notes: typeof raw.notes === 'string' ? raw.notes : '',
+    subtasks: normalizeSubtasks(raw.subtasks),
+  }
+}
+
+function normalizeNowTask(value: unknown): NowTask {
+  const raw = objectRecord(value)
+  return {
+    ...normalizeTaskBase(value),
+    day: typeof raw.day === 'string' ? raw.day : localDateKey(),
+    pinned: raw.pinned === true,
+  }
+}
+
+function normalizeLaterTask(value: unknown): LaterTask {
+  return normalizeTaskBase(value)
+}
+
 function normalizeData(value: unknown): ZenithData {
   const raw = objectRecord(value)
   const base = emptyData()
@@ -82,9 +119,9 @@ function normalizeData(value: unknown): ZenithData {
   return {
     ...base,
     goals: Array.isArray(raw.goals) ? (raw.goals as ZenithData['goals']) : [],
-    now: Array.isArray(raw.now) ? (raw.now as ZenithData['now']) : [],
-    later: Array.isArray(raw.later) ? (raw.later as ZenithData['later']) : [],
-    buy: Array.isArray(raw.buy) ? (raw.buy as ZenithData['buy']) : [],
+    now: Array.isArray(raw.now) ? raw.now.map(normalizeNowTask) : [],
+    later: Array.isArray(raw.later) ? raw.later.map(normalizeLaterTask) : [],
+    buy: Array.isArray(raw.buy) ? raw.buy.map(normalizeLaterTask) : [],
     coming: Array.isArray(raw.coming) ? (raw.coming as ZenithData['coming']) : [],
     rewards: objectRecord(raw.rewards) as ZenithData['rewards'],
     wins: objectRecord(raw.wins) as ZenithData['wins'],
