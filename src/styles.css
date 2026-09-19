@@ -81,25 +81,21 @@ button:disabled {
 }
 
 /* iOS Safari can expose an extra root scroll strip below the safe area.
-   Pin the document to WebKit's usable viewport and keep scrolling in-app. */
+   Pin the body to the visible viewport (top/bottom insets, not a height:
+   -webkit-fill-available resolves shorter than the screen and leaves a gap). */
 @supports (-webkit-touch-callout: none) {
   @media (hover: none) and (pointer: coarse) {
-    html {
-      height: -webkit-fill-available;
-      min-height: -webkit-fill-available;
-    }
-
     body {
       position: fixed;
       inset: 0;
-      height: -webkit-fill-available;
-      min-height: -webkit-fill-available;
+      height: auto;
+      min-height: 0;
     }
 
     #root,
     .app-shell {
       height: 100%;
-      min-height: 100%;
+      min-height: 0;
     }
   }
 }
