@@ -47,7 +47,7 @@ interface TaskDetailProps {
 
 const LOCATIONS: Array<[TaskLocation, string]> = [
   ['now', 'Today'],
-  ['later', 'Future'],
+  ['later', 'Later'],
   ['buy', 'To buy'],
 ]
 

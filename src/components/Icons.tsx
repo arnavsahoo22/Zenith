@@ -64,3 +64,15 @@ export const CalendarIcon = (props: IconProps) => (
 export const SignalIcon = (props: IconProps) => (
   <Icon {...props}><path d="M4.5 16.5a10.6 10.6 0 0 1 15 0M7.5 13.5a6.4 6.4 0 0 1 9 0m-6 3a2.1 2.1 0 0 1 3 0M12 20h.01" /></Icon>
 )
+
+export const BookIcon = (props: IconProps) => (
+  <Icon {...props} strokeWidth="1.5"><path d="M12 5C9 3 5 3 2 4v16c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v16M5 6v11m14-11v11" /></Icon>
+)
+
+export const MoreIcon = (props: IconProps) => (
+  <Icon {...props} fill="currentColor" stroke="none"><circle cx="4" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="20" cy="12" r="1.6" /></Icon>
+)
+
+export const StarIcon = (props: IconProps) => (
+  <Icon {...props} fill="currentColor" stroke="none"><path d="M12 0C13.8 8.2 15.8 10.2 24 12c-8.2 1.8-10.2 3.8-12 12C10.2 15.8 8.2 13.8 0 12 8.2 10.2 10.2 8.2 12 0Z" /></Icon>
+)

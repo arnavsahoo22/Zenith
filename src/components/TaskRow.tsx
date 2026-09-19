@@ -1,6 +1,7 @@
 import type { Goal, LaterTask, NowTask } from '../types'
 import { ArrowRightIcon, CheckIcon, EditIcon, TrashIcon } from './Icons'
 import { DragHandle } from './SortableList'
+import { RowActions } from './RowActions'
 
 interface TodayTaskRowProps {
   task: NowTask
@@ -25,21 +26,21 @@ export function TodayTaskRow({
     <article className={`task-row ${task.done ? 'task-row--done' : ''} ${task.pinned ? 'task-row--pinned' : ''}`}>
       <button
         type="button"
-        className={`task-check ${task.pinned ? 'task-check--diamond' : ''}`}
+        className="task-check"
         onClick={onToggle}
         aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
       >
-        {task.done && !task.pinned && <CheckIcon />}
+        {task.done && <CheckIcon />}
       </button>
 
       <button type="button" className="task-copy" onClick={onEdit} aria-label={`Open details for ${task.title}`}>
-        <span className="task-title">{task.title}</span>
+        <span className="task-title">{task.pinned && <span className="task-pin" aria-label="The one thing">◆ </span>}{task.title}</span>
         {(goal || task.subtasks.length > 0) && (
           <span className="task-meta">
             {goal && (
               <span className="goal-tag">
                 <span className="goal-tag__dot" style={{ background: goal.color }} />
-                {goal.name}
+                <span className="goal-tag__name">{goal.name}</span>
               </span>
             )}
             {task.subtasks.length > 0 && (
@@ -53,6 +54,8 @@ export function TodayTaskRow({
 
       <div className="task-actions">
         <DragHandle label={`Reorder ${task.title}`} />
+        <RowActions label={`Actions for ${task.title}`}>
+        <button type="button" onClick={onEdit}><EditIcon /> Task details</button>
         <button
           type="button"
           className={`task-action task-action--pin ${task.pinned ? 'is-active' : ''}`}
@@ -60,14 +63,15 @@ export function TodayTaskRow({
           aria-label={task.pinned ? 'Unpin the one thing' : 'Make this the one thing'}
           title="The one thing"
         >
-          <span>◆</span>
+          <span>◆</span> {task.pinned ? 'Unpin the one thing' : 'Make this the one thing'}
         </button>
-        <button type="button" className="task-action" onClick={onMove} aria-label="Push to Future" title="Push to Future">
-          <ArrowRightIcon />
+        <button type="button" className="task-action" onClick={onMove} aria-label="Push to Later" title="Push to Later">
+          <ArrowRightIcon /> Move to Later
         </button>
         <button type="button" className="task-action task-action--delete" onClick={onDelete} aria-label="Delete task" title="Delete">
-          <TrashIcon />
+          <TrashIcon /> Delete task
         </button>
+        </RowActions>
       </div>
 
       <span className="task-row__edit-hint" aria-hidden="true"><EditIcon /></span>
@@ -110,9 +114,10 @@ export function FutureTaskRow({
       </button>
       <button type="button" className="do-today" onClick={onDoToday}>Do today</button>
       <DragHandle label={`Reorder ${task.title}`} />
-      <button type="button" className="row-delete" onClick={onDelete} aria-label="Delete">
-        <TrashIcon />
-      </button>
+      <RowActions label={`Actions for ${task.title}`}>
+        <button type="button" onClick={onOpen}><EditIcon /> Task details</button>
+        <button type="button" className="task-action--delete" onClick={onDelete}><TrashIcon /> Delete task</button>
+      </RowActions>
     </article>
   )
 }

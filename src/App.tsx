@@ -10,14 +10,17 @@ import { Sheet } from './components/Sheet'
 import { TaskDetail } from './components/TaskDetail'
 import { FutureTaskRow, TodayTaskRow } from './components/TaskRow'
 import { SortableList } from './components/SortableList'
+import { RowActions } from './components/RowActions'
 import { arrayMove } from '@dnd-kit/sortable'
 import {
   ArrowRightIcon,
+  BookIcon,
   CalendarIcon,
   ChevronRightIcon,
   DownloadIcon,
   PlusIcon,
   SignalIcon,
+  StarIcon,
   TrashIcon,
   UploadIcon,
 } from './components/Icons'
@@ -647,10 +650,9 @@ function App() {
     })
   }
 
-  const doneToday = data.now.filter((task) => task.done).length
   const today = localDateKey()
   const now = new Date()
-  const dateLine = `${DAYS[now.getDay()]} · ${MONTHS[now.getMonth()]} ${now.getDate()} · ${doneToday}/${data.now.length}`
+  const dateLine = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`
   const touchedToday = data.touched[today] || []
   const reward = data.rewards[today]
   const upcoming = data.coming
@@ -759,27 +761,25 @@ function App() {
         </section>
 
         <footer className="dock">
-          <form className="capture" onSubmit={submitCapture}>
+          <form className={`capture ${capture ? 'capture--has-value' : ''}`} onSubmit={submitCapture}>
             <div className="capture__field-wrap">
               <input
                 ref={captureRef}
                 value={capture}
                 onChange={(event) => setCapture(event.target.value)}
                 className="capture__field"
-                placeholder={captureBucket === 'buy' ? 'Add something to buy' : 'Capture anything'}
+                placeholder={captureBucket === 'buy' ? 'Add something to buy...' : 'Capture anything...'}
                 aria-label="Capture a task"
                 enterKeyHint="done"
               />
-              {capture && (
-                <button type="submit" className="capture__submit" aria-label="Add item">
-                  <ArrowRightIcon />
+                <button type="submit" className="capture__submit" aria-label="Add item" disabled={!capture.trim()}>
+                  <PlusIcon />
                 </button>
-              )}
             </div>
             <div className="capture__buckets" aria-label="Capture destination">
               {([
                 ['today', 'Today'],
-                ['later', 'Future'],
+                ['later', 'Later'],
                 ['buy', 'Buy'],
               ] as [CaptureBucket, string][]).map(([key, label]) => (
                 <button
@@ -800,7 +800,7 @@ function App() {
           <nav className="tabs" aria-label="Primary navigation">
             {([
               ['today', 'Today'],
-              ['later', 'Future'],
+              ['later', 'Later'],
               ['goals', 'Goals'],
             ] as [TabKey, string][]).map(([key, label]) => (
               <button
@@ -991,17 +991,19 @@ function TodayScreen({
 
   return (
     <div className="today-screen">
-      <Sky goals={data.goals} tasks={data.now} touched={touchedToday} />
+      <Sky goals={data.goals} tasks={data.now} touched={touchedToday}
+        eyebrow={dateLine} title="Today" subtitle="Small steps. A better you." />
 
       <button type="button" className="tonight" onClick={onOpenReward}>
-        <span className="eyebrow">TONIGHT ·</span>
-        <span className={reward ? 'tonight__reward' : 'tonight__empty'}>{reward || 'set a reward for tonight'}</span>
+        <BookIcon className="tonight__icon" />
+        <span className="tonight__copy">
+          <span className="eyebrow">TONIGHT</span>
+          <span className={reward ? 'tonight__reward' : 'tonight__empty'}>{reward || 'Set a reward for tonight'}</span>
+        </span>
         <ChevronRightIcon />
       </button>
 
       <div className="today-content">
-        <div className="date-line">{dateLine}</div>
-
         <SortableList
           items={tasks}
           className="task-list"
@@ -1130,17 +1132,14 @@ function FutureScreen({
 
   return (
     <div className="page-screen">
-      <header className="page-header">
-        <div className="eyebrow">OPEN HORIZON</div>
-        <h1>Future</h1>
-        <p>Everything that matters, just not right now.</p>
-      </header>
+      <Sky variant="later" goals={data.goals} eyebrow="OPEN HORIZON" title="Later"
+        subtitle="Everything that matters, just not right now." />
 
-      <div className="segmented" role="tablist" aria-label="Future sections">
+      <div className="segmented" role="tablist" aria-label="Later sections">
         {([
-          ['todo', 'To do'],
-          ['buy', 'To buy'],
-          ['coming', 'Coming up'],
+          ['todo', 'To Do'],
+          ['buy', 'To Buy'],
+          ['coming', 'Coming Up'],
         ] as [LaterSection, string][]).map(([key, label]) => (
           <button
             key={key}
@@ -1271,11 +1270,8 @@ function GoalsScreen({
 
   return (
     <div className="page-screen goals-screen">
-      <header className="page-header">
-        <div className="eyebrow">YOUR CONSTELLATION</div>
-        <h1>Goals</h1>
-        <p>{data.goals.length} of {GOAL_CAP} stars · Each one is a direction, not a deadline.</p>
-      </header>
+      <Sky variant="goals" goals={data.goals} eyebrow="YOUR CONSTELLATION" title="Goals"
+        subtitle={`${data.goals.length} of ${GOAL_CAP} stars · Each one is a direction, not a deadline.`} />
 
       {data.goals.length === 0 && (
         <div className="empty-state goals-empty">
@@ -1295,7 +1291,7 @@ function GoalsScreen({
             <article key={goal.id} className="goal-card" style={{ '--goal-color': goal.color } as React.CSSProperties}>
               <div className="goal-card__top">
                 <button type="button" className={`goal-star ${isLit ? 'is-lit' : ''}`} onClick={() => onCycleColor(goal)} aria-label={`Change ${goal.name} color`}>
-                  <span>✦</span>
+                  <StarIcon />
                 </button>
                 <input
                   className="goal-name"
@@ -1303,14 +1299,15 @@ function GoalsScreen({
                   onChange={(event) => onUpdateGoal(goal.id, { name: event.target.value })}
                   aria-label="Goal name"
                 />
-                <button type="button" className="row-delete" onClick={() => onDeleteGoal(goal)} aria-label={`Delete ${goal.name}`}>
-                  <TrashIcon />
-                </button>
+                <RowActions label={`Actions for ${goal.name}`}>
+                  <button type="button" onClick={() => onCycleColor(goal)}><StarIcon /> Change star color</button>
+                  <button type="button" className="task-action--delete" onClick={() => onDeleteGoal(goal)}><TrashIcon /> Delete goal</button>
+                </RowActions>
               </div>
               <textarea
                 className="goal-note"
                 value={goal.note}
-                rows={2}
+                rows={1}
                 onChange={(event) => onUpdateGoal(goal.id, { note: event.target.value })}
                 placeholder="Why it matters / what done looks like"
                 aria-label={`Why ${goal.name} matters`}
@@ -1318,7 +1315,6 @@ function GoalsScreen({
               <div className="goal-readout">
                 <span>{data.wins[goal.id] || 0} DONE</span>
                 {isDark && <span className="goal-readout__dark">DARK · {darkDays} DAYS</span>}
-                <span className="goal-readout__color">TAP STAR FOR COLOR</span>
               </div>
             </article>
           )

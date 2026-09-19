@@ -1,23 +1,10 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #e8edf5;
-  background: #05080f;
+  font-family: var(--font-ui);
+  color: var(--text-primary);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --void: #05080f;
-  --surface: #0d1420;
-  --raised: #141e2e;
-  --border: #1f2c40;
-  --border-soft: #111b29;
-  --text: #e8edf5;
-  --muted: #7c8ca6;
-  --dim: #46566e;
-  --moon: #f5d48a;
-  --ice: #8fb8ff;
-  --mint: #79e0c0;
-  --danger: #ff9aa9;
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 }
 
 * {
@@ -43,7 +30,6 @@ html {
 
 body {
   min-width: 320px;
-  min-height: 100vh;
   min-height: 100dvh;
   background: var(--void);
   overflow: hidden;
@@ -64,7 +50,7 @@ button {
 
 button,
 [role="button"] {
-  -webkit-tap-highlight-color: transparent;
+  -webkit-tap-highlight-color: var(--clear);
 }
 
 button:focus-visible,
@@ -85,13 +71,12 @@ button:disabled {
 }
 
 .app-shell {
-  height: 100vh;
   height: 100dvh;
   min-height: 100dvh;
   display: flex;
   justify-content: center;
   background:
-    radial-gradient(circle at 50% 12%, rgba(31, 44, 64, 0.3), transparent 38%),
+    radial-gradient(circle at 50% 12%, color-mix(in srgb, var(--sky-horizon) 30%, var(--clear)), var(--clear) 38%),
     var(--void);
 }
 
@@ -224,7 +209,7 @@ button:disabled {
   z-index: 2;
   opacity: 0;
   transform: scaleX(0.15);
-  background: linear-gradient(90deg, transparent, rgba(245, 212, 138, 0.75), transparent);
+  background: linear-gradient(90deg, var(--clear), color-mix(in srgb, var(--accent) 75%, var(--clear)), var(--clear));
   transition: opacity 800ms ease, transform 800ms ease;
 }
 
@@ -303,7 +288,7 @@ button:disabled {
   padding: 12px 19px 13px 20px;
   border: 0;
   border-bottom: 1px solid var(--border);
-  background: #080d16;
+  background: var(--surface);
   text-align: left;
   cursor: pointer;
 }
@@ -357,7 +342,7 @@ button:disabled {
 }
 
 .task-row--pinned {
-  border-bottom-color: rgba(245, 212, 138, 0.13);
+  border-bottom-color: color-mix(in srgb, var(--accent) 13%, var(--clear));
 }
 
 .task-check {
@@ -380,7 +365,7 @@ button:disabled {
   height: 19px;
   border: 1.5px solid var(--dim);
   border-radius: 50%;
-  background: transparent;
+  background: var(--clear);
   transition: border-color 120ms linear, background 120ms linear;
 }
 
@@ -505,7 +490,7 @@ button:disabled {
 }
 
 .task-action--pin {
-  color: #253550;
+  color: var(--text-tertiary);
   font-size: 0.7rem;
 }
 
@@ -553,7 +538,7 @@ button:disabled {
   height: 2px;
   border-radius: 99px;
   background: var(--ice);
-  box-shadow: 0 0 10px rgba(143, 184, 255, 0.38);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sky-horizon) 38%, var(--clear));
 }
 
 .sortable-item--drop-before::before {
@@ -566,10 +551,10 @@ button:disabled {
 
 .sortable-overlay {
   overflow: hidden;
-  border: 1px solid #314664;
+  border: 1px solid var(--border-strong);
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 28px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--white) 5%, var(--clear)) inset, 0 10px 28px color-mix(in srgb, var(--black) 34%, var(--clear));
   transform: scale(1.02);
   pointer-events: none;
 }
@@ -659,7 +644,7 @@ button:disabled {
   height: 5px;
   border-radius: 50%;
   background: var(--moon);
-  box-shadow: 0 0 0 3px rgba(245, 212, 138, 0.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, var(--clear));
 }
 
 .inline-action {
@@ -703,7 +688,7 @@ button:disabled {
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: transparent;
+  background: var(--clear);
   color: var(--goal-color);
   font-family: var(--mono);
   font-size: 0.58rem;
@@ -753,7 +738,7 @@ button:disabled {
   padding: 0;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: var(--clear);
   color: var(--text);
   font-size: 1rem;
 }
@@ -904,7 +889,7 @@ button:disabled {
   padding: 7px 4px;
   border: 0;
   border-radius: 9px;
-  background: transparent;
+  background: var(--clear);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 0.56rem;
@@ -917,7 +902,7 @@ button:disabled {
 .segmented button.is-active {
   background: var(--border);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px rgba(143, 184, 255, 0.05);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sky-horizon) 5%, var(--clear));
 }
 
 .future-content {
@@ -1006,7 +991,7 @@ button:disabled {
   padding: 7px 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: transparent;
+  background: var(--clear);
   color: var(--moon);
   font-family: var(--mono);
   font-size: 0.52rem;
@@ -1019,7 +1004,7 @@ button:disabled {
 .do-today:hover,
 .do-today:focus-visible {
   border-color: var(--moon);
-  background: rgba(245, 212, 138, 0.05);
+  background: color-mix(in srgb, var(--accent) 5%, var(--clear));
 }
 
 .future-row .row-delete {
@@ -1122,7 +1107,7 @@ button:disabled {
   padding: 11px 12px;
   border: 1px dashed var(--border);
   border-radius: 15px;
-  background: rgba(13, 20, 32, 0.45);
+  background: color-mix(in srgb, var(--sky-horizon) 45%, var(--clear));
   color: var(--dim);
   text-align: left;
   cursor: pointer;
@@ -1132,7 +1117,7 @@ button:disabled {
 .add-countdown:hover,
 .add-countdown:focus-visible {
   border-color: var(--ice);
-  background: rgba(143, 184, 255, 0.035);
+  background: color-mix(in srgb, var(--sky-horizon) 4%, var(--clear));
   color: var(--ice);
 }
 
@@ -1185,7 +1170,7 @@ button:disabled {
 }
 
 .empty-stars span:nth-child(1) {
-  color: #a8c8ff;
+  color: var(--border-strong);
   transform: translateY(8px);
 }
 
@@ -1195,7 +1180,7 @@ button:disabled {
 }
 
 .empty-stars span:nth-child(3) {
-  color: #9be3c4;
+  color: var(--border-strong);
   transform: translateY(-5px) scale(0.75);
 }
 
@@ -1254,7 +1239,7 @@ button:disabled {
   opacity: 1;
   filter: none;
   transform: scale(1.12);
-  text-shadow: 0 0 7px color-mix(in srgb, var(--goal-color) 30%, transparent);
+  text-shadow: 0 0 7px color-mix(in srgb, var(--goal-color) 30%, var(--clear));
 }
 
 .goal-name {
@@ -1263,7 +1248,7 @@ button:disabled {
   padding: 4px 0;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: var(--clear);
   color: var(--text);
   font-size: 1.05rem;
   font-weight: 700;
@@ -1283,7 +1268,7 @@ button:disabled {
   resize: none;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: var(--clear);
   color: var(--muted);
   font-size: 1rem;
   line-height: 1.45;
@@ -1308,7 +1293,7 @@ button:disabled {
 
 .goal-readout__color {
   margin-left: auto;
-  color: #314058;
+  color: var(--text-tertiary);
   font-size: 0.45rem;
 }
 
@@ -1320,7 +1305,7 @@ button:disabled {
   padding: 11px 14px;
   border: 1px dashed var(--border);
   border-radius: 16px;
-  background: transparent;
+  background: var(--clear);
 }
 
 .add-goal > span {
@@ -1333,7 +1318,7 @@ button:disabled {
   padding: 4px 0;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: var(--clear);
   color: var(--text);
   font-size: 1rem;
 }
@@ -1352,7 +1337,7 @@ button:disabled {
   overflow: hidden;
   border: 1px solid var(--border-soft);
   border-radius: 15px;
-  background: rgba(13, 20, 32, 0.45);
+  background: color-mix(in srgb, var(--sky-horizon) 45%, var(--clear));
 }
 
 .data-panel__toggle {
@@ -1485,8 +1470,8 @@ button:disabled {
   z-index: 20;
   flex: none;
   border-top: 1px solid var(--border);
-  background: rgba(8, 13, 22, 0.97);
-  box-shadow: 0 -12px 30px rgba(5, 8, 15, 0.38);
+  background: color-mix(in srgb, var(--sky-horizon) 97%, var(--clear));
+  box-shadow: 0 -12px 30px color-mix(in srgb, var(--sky-horizon) 38%, var(--clear));
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -1514,13 +1499,13 @@ button:disabled {
   background: var(--raised);
   color: var(--text);
   font-size: 1rem;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.015);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--white) 2%, var(--clear));
   transition: border-color 170ms ease, box-shadow 170ms ease;
 }
 
 .capture__field:focus {
-  border-color: #3b5274;
-  box-shadow: 0 0 0 3px rgba(143, 184, 255, 0.06);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky-horizon) 6%, var(--clear));
 }
 
 .capture__submit {
@@ -1554,9 +1539,9 @@ button:disabled {
 .capture-chip {
   height: 34px;
   padding: 0 6px;
-  border: 1px solid transparent;
+  border: 1px solid var(--clear);
   border-radius: 8px;
-  background: transparent;
+  background: var(--clear);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 0.5rem;
@@ -1635,7 +1620,7 @@ button:disabled {
   height: 100%;
   padding: 0;
   border: 0;
-  background: rgba(5, 8, 15, 0.74);
+  background: color-mix(in srgb, var(--sky-horizon) 74%, var(--clear));
   animation: backdrop-in 220ms ease both;
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -1652,9 +1637,8 @@ button:disabled {
   border-bottom: 0;
   border-radius: 23px 23px 0 0;
   background: var(--surface);
-  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 -20px 50px color-mix(in srgb, var(--black) 36%, var(--clear));
   animation: sheet-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
 }
 
 .sheet--dragging {
@@ -1673,7 +1657,7 @@ button:disabled {
   width: 48px;
   height: 12px;
   border: 0;
-  background: linear-gradient(transparent 4px, var(--border) 4px 7px, transparent 7px);
+  background: linear-gradient(var(--clear) 4px, var(--border) 4px 7px, var(--clear) 7px);
   cursor: grab;
   touch-action: none;
 }
@@ -1713,7 +1697,7 @@ button:disabled {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: transparent;
+  background: var(--clear);
   color: var(--muted);
   cursor: pointer;
 }
@@ -1743,7 +1727,7 @@ button:disabled {
 }
 
 .form-field:focus {
-  border-color: #3b5274;
+  border-color: var(--focus-ring);
 }
 
 .form-field--large {
@@ -1868,7 +1852,7 @@ button:disabled {
   padding: 9px 11px;
   border: 1px dashed var(--border);
   border-radius: 12px;
-  background: transparent;
+  background: var(--clear);
 }
 
 .add-subtask > svg {
@@ -1883,7 +1867,7 @@ button:disabled {
   padding: 2px 0;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: var(--clear);
   color: var(--text);
   font-size: 1rem;
 }
@@ -1937,7 +1921,7 @@ input[type="date"] {
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: transparent;
+  background: var(--clear);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 0.55rem;
@@ -1948,7 +1932,7 @@ input[type="date"] {
 
 .choice-chip.is-active {
   border-color: var(--goal-color, var(--moon));
-  background: rgba(245, 212, 138, 0.05);
+  background: color-mix(in srgb, var(--accent) 5%, var(--clear));
   color: var(--goal-color, var(--moon));
 }
 
@@ -2029,12 +2013,12 @@ input[type="date"] {
   align-items: center;
   gap: 12px;
   padding: 10px 12px 10px 14px;
-  border: 1px solid #2b3d58;
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
-  background: #152033;
+  background: var(--border-strong);
   color: var(--text);
   font-size: 0.8rem;
-  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 14px 35px color-mix(in srgb, var(--black) 35%, var(--clear));
   animation: toast-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -2109,9 +2093,9 @@ input[type="date"] {
 
 @media (min-width: 32rem) {
   .app-frame {
-    border-right: 1px solid rgba(31, 44, 64, 0.55);
-    border-left: 1px solid rgba(31, 44, 64, 0.55);
-    box-shadow: 0 0 80px rgba(0, 0, 0, 0.3);
+    border-right: 1px solid color-mix(in srgb, var(--sky-horizon) 55%, var(--clear));
+    border-left: 1px solid color-mix(in srgb, var(--sky-horizon) 55%, var(--clear));
+    box-shadow: 0 0 80px color-mix(in srgb, var(--black) 30%, var(--clear));
   }
 
   .sheet-layer--responsive {
@@ -2122,7 +2106,7 @@ input[type="date"] {
 
   .sheet-layer--responsive .sheet {
     width: min(100%, 27rem);
-    max-height: min(82svh, 44rem);
+    max-height: min(82dvh, 44rem);
     padding-bottom: 24px;
     border-bottom: 1px solid var(--border);
     border-radius: 21px;
