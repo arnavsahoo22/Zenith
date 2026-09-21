@@ -12,7 +12,8 @@ Nothing is uploaded and recovery artifacts are retained.
 Browser artifacts are excluded from Git and Vite's file watcher so running
 checks cannot trigger app reloads or scan browser-profile caches.
 
-- `regression.html`: goal toggle/switch/dismiss, Enter/blur/whitespace handling,
+- `regression.html`: always-visible goals, stable button identity/layout during
+  select/deselect/switch/outside taps, selected-goal task attachment, Enter/blur/whitespace handling,
   independent lists and append order, keyboard/mouse/synthetic-touch drag,
   continuous moon-mask animation, final moon geometry, and drag ancestor checks.
 - `layout-matrix.html`: empty, short (2), and long (40) lists in Today, Later,

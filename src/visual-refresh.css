@@ -82,8 +82,9 @@ h1, h2, h3 { text-wrap: balance; }
 .sky-summary small { color: var(--text-secondary); font-size: var(--font-description); }
 .sky-moon {
   position: absolute;
+  --moon-apex: max(calc(50% + 4px), calc(env(safe-area-inset-top) + 108px));
   left: calc(50% + 15% * (1 - var(--moon-progress)) * (1 - var(--moon-progress)) - 28px);
-  top: calc((100% - 53px) * (1 - var(--moon-progress)) + 8px * var(--moon-progress));
+  top: calc((100% - 53px) * (1 - var(--moon-progress)) + var(--moon-apex) * var(--moon-progress));
   width: 56px;
   height: 56px;
   overflow: visible;
@@ -369,16 +370,14 @@ h1, h2, h3 { text-wrap: balance; }
 .goals-empty { padding: 30px var(--page-padding); }
 .empty-stars { justify-content: flex-start; }
 .inline-action { min-height: 44px; margin-top: 8px; font-size: var(--font-meta); letter-spacing: var(--tracking-meta); }
-.pull-section { padding-top: 28px; }
-.pull-trigger { min-height: 44px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.today-goals { padding-top: 28px; }
 .goal-chips, .choice-chips { gap: 7px; }
 .goal-chip, .choice-chip { min-height: 44px; border-color: var(--border); border-radius: var(--radius-pill); font-size: var(--font-meta); letter-spacing: 0.04em; }
 .goal-chip { max-width: 100%; overflow-wrap: anywhere; }
 .goal-chip.is-active { color: var(--bg); }
 .section-empty { color: var(--text-secondary); font-size: var(--font-description); }
-.pull-form { border-radius: var(--radius-card); }
-.pull-form button, .add-goal button, .add-subtask button { min-height: 36px; color: var(--accent); font-size: var(--font-meta); }
-.pull-form input::placeholder, .add-goal input::placeholder, .form-field::placeholder, .goal-note::placeholder, .add-subtask input::placeholder { color: var(--text-secondary); }
+.add-goal button, .add-subtask button { min-height: 36px; color: var(--accent); font-size: var(--font-meta); }
+.add-goal input::placeholder, .form-field::placeholder, .goal-note::placeholder, .add-subtask input::placeholder { color: var(--text-secondary); }
 .next-up { min-height: 56px; border-radius: var(--radius-card); }
 .next-up__title { font-size: var(--font-description); }
 .next-up__count { font-size: var(--font-meta); letter-spacing: 0.02em; }

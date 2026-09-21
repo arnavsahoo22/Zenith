@@ -80,8 +80,7 @@ function App() {
   const dataRef = useRef(data)
   const [tab, setTab] = useState<TabKey>('today')
   const [laterSection, setLaterSection] = useState<LaterSection>('todo')
-  const [pullGoal, setPullGoal] = useState<string | null>(null)
-  const [pullText, setPullText] = useState('')
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null)
   const [newGoal, setNewGoal] = useState('')
   const [taskDetail, setTaskDetail] = useState<TaskDetailState | null>(null)
   const [comingEditor, setComingEditor] = useState<ComingEditorState | null>(null)
@@ -649,7 +648,7 @@ function App() {
     .sort((a, b) => a.date.localeCompare(b.date))
     .filter((item) => daysFromToday(item.date) >= 0)
   const nextUp = upcoming[0]
-  const selectedGoal = data.goals.find((goal) => goal.id === pullGoal)
+  const selectedGoal = data.goals.find((goal) => goal.id === selectedGoalId)
   const detailTask = taskDetail
     ? data[taskDetail.location].find((task) => task.id === taskDetail.id)
     : undefined
@@ -661,8 +660,7 @@ function App() {
 
   const changeTab = (next: TabKey) => {
     if (next === tab) return
-    setPullGoal(null)
-    setPullText('')
+    setSelectedGoalId(null)
     setTab(next)
     haptic()
   }
@@ -680,7 +678,6 @@ function App() {
                 reward={reward}
                 touchedToday={touchedToday}
                 selectedGoal={selectedGoal}
-                pullText={pullText}
                 nextUp={nextUp}
                 onOpenReward={() => {
                   setRewardText(reward || '')
@@ -693,22 +690,13 @@ function App() {
                 onReorder={reorderToday}
                 onDelete={deleteToday}
                 onSelectGoal={(goalId) => {
-                  setPullGoal((current) => current === goalId ? null : goalId)
-                  setPullText('')
-                }}
-                onPullText={setPullText}
-                onCommitPull={() => {
-                  if (!selectedGoal || !addTask('today', pullText, selectedGoal.id)) return false
-                  setPullGoal(null)
-                  setPullText('')
-                  showToast(`Added for ${selectedGoal.name}.`)
-                  return true
+                  setSelectedGoalId((current) => current === goalId ? null : goalId)
                 }}
                 onOpenComing={() => {
                   setTab('later')
                   setLaterSection('coming')
                 }}
-                onAdd={(title) => addTask('today', title)}
+                onAdd={(title) => addTask('today', title, selectedGoal?.id)}
               />
             )}
 
@@ -897,7 +885,6 @@ interface TodayScreenProps {
   reward?: string
   touchedToday: string[]
   selectedGoal?: Goal
-  pullText: string
   nextUp?: ComingItem
   onOpenReward: () => void
   onToggle: (task: NowTask) => void
@@ -906,9 +893,7 @@ interface TodayScreenProps {
   onOpenTask: (task: NowTask) => void
   onReorder: (fromIndex: number, toIndex: number) => void
   onDelete: (task: NowTask) => void
-  onSelectGoal: (goalId: string | null) => void
-  onPullText: (value: string) => void
-  onCommitPull: () => boolean
+  onSelectGoal: (goalId: string) => void
   onOpenComing: () => void
   onAdd: (title: string) => boolean
 }
@@ -920,7 +905,6 @@ function TodayScreen({
   reward,
   touchedToday,
   selectedGoal,
-  pullText,
   nextUp,
   onOpenReward,
   onToggle,
@@ -930,42 +914,11 @@ function TodayScreen({
   onReorder,
   onDelete,
   onSelectGoal,
-  onPullText,
-  onCommitPull,
   onOpenComing,
   onAdd,
 }: TodayScreenProps) {
   const days = nextUp ? daysFromToday(nextUp.date) : 0
   const addInputRef = useRef<HTMLInputElement>(null)
-  const pullInputRef = useRef<HTMLInputElement>(null)
-  const pullSectionRef = useRef<HTMLElement>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
-
-  useEffect(() => {
-    if (!pickerOpen) return
-    const dismiss = () => {
-      setPickerOpen(false)
-      onSelectGoal(null)
-    }
-    const handleOutside = (event: PointerEvent) => {
-      if (!pullSectionRef.current?.contains(event.target as Node)) dismiss()
-    }
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismiss()
-    }
-    document.addEventListener('pointerdown', handleOutside)
-    document.addEventListener('keydown', handleKey)
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [pickerOpen, onSelectGoal])
-
-  useEffect(() => {
-    if (!selectedGoal) return
-    const timer = window.setTimeout(() => pullInputRef.current?.focus(), 30)
-    return () => window.clearTimeout(timer)
-  }, [selectedGoal])
 
   return (
     <div className="today-screen">
@@ -1021,58 +974,21 @@ function TodayScreen({
           </div>
         )}
 
-        <section className="pull-section" ref={pullSectionRef}>
-          <button
-            type="button"
-            className="section-kicker pull-trigger"
-            aria-expanded={pickerOpen}
-            onClick={() => {
-              setPickerOpen((open) => !open)
-              onSelectGoal(null)
-            }}
-          >PULL FROM A GOAL</button>
-          {pickerOpen && (data.goals.length ? (
-            <>
-              <div className="goal-chips">
-                {data.goals.map((goal) => (
-                  <button
-                    key={goal.id}
-                    type="button"
-                    className={`goal-chip ${selectedGoal?.id === goal.id ? 'is-active' : ''}`}
-                    style={{ '--goal-color': goal.color } as React.CSSProperties}
-                    aria-pressed={selectedGoal?.id === goal.id}
-                    onClick={() => {
-                      if (selectedGoal?.id === goal.id) setPickerOpen(false)
-                      onSelectGoal(goal.id)
-                    }}
-                  >
-                    <PlusIcon /> {goal.name}
-                  </button>
-                ))}
-              </div>
-              {selectedGoal && (
-                <form
-                  className="pull-form"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    if (onCommitPull()) setPickerOpen(false)
-                  }}
-                >
-                  <span className="pull-form__dot" style={{ background: selectedGoal.color }} />
-                  <input
-                    ref={pullInputRef}
-                    value={pullText}
-                    onChange={(event) => onPullText(event.target.value)}
-                    placeholder={`One step for ${selectedGoal.name}`}
-                    enterKeyHint="done"
-                  />
-                  <button type="submit" disabled={!pullText.trim()}>Add</button>
-                </form>
-              )}
-            </>
-          ) : (
-            <p className="section-empty">Your goals will appear here as one-tap shortcuts.</p>
-          ))}
+        <section className="today-goals" aria-label="Task goal">
+          <div className="goal-chips">
+            {data.goals.map((goal) => (
+              <button
+                key={goal.id}
+                type="button"
+                className={`goal-chip ${selectedGoal?.id === goal.id ? 'is-active' : ''}`}
+                style={{ '--goal-color': goal.color } as React.CSSProperties}
+                aria-pressed={selectedGoal?.id === goal.id}
+                onClick={() => onSelectGoal(goal.id)}
+              >
+                <PlusIcon /> {goal.name}
+              </button>
+            ))}
+          </div>
         </section>
 
         {nextUp && (

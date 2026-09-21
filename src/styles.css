@@ -666,9 +666,9 @@ button:disabled {
   width: 14px;
 }
 
-/* Pull from goal */
+/* Today goal selection */
 
-.pull-section {
+.today-goals {
   padding-top: 26px;
 }
 
@@ -712,37 +712,6 @@ button:disabled {
   color: var(--void);
 }
 
-.pull-form {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 11px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  animation: section-enter 220ms ease both;
-}
-
-.pull-form__dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-}
-
-.pull-form input {
-  min-width: 0;
-  flex: 1;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: var(--clear);
-  color: var(--text);
-  font-size: 1rem;
-}
-
-.pull-form input::placeholder,
 .add-goal input::placeholder,
 .form-field::placeholder,
 .goal-note::placeholder {
@@ -750,7 +719,6 @@ button:disabled {
   opacity: 1;
 }
 
-.pull-form button,
 .add-goal button {
   padding: 8px 3px;
   border: 0;
@@ -763,7 +731,6 @@ button:disabled {
   cursor: pointer;
 }
 
-.pull-form button:disabled,
 .add-goal button:disabled {
   color: var(--dim);
 }
