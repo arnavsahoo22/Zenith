@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  server: {
+    watch: { ignored: ['**/.preview-checks/**'] },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -14,8 +17,8 @@ export default defineConfig({
         name: 'Zenith',
         short_name: 'Zenith',
         description: 'A calm, local-first personal task system.',
-        theme_color: '#05080F',
-        background_color: '#05080F',
+        theme_color: '#05080E',
+        background_color: '#05080E',
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',

@@ -24,6 +24,11 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 /* The illustrated sky is separate from every scrolling / draggable surface. */
+@property --moon-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 .sky-header {
   position: relative;
   flex: none;
@@ -31,7 +36,10 @@ h1, h2, h3 { text-wrap: balance; }
   overflow: hidden;
   background: linear-gradient(180deg, var(--sky-top), var(--sky-mid) 65%, var(--sky-horizon));
 }
-.sky-header--today { height: var(--header-today); }
+.sky-header--today {
+  height: var(--header-today);
+  transition: --moon-progress 700ms var(--ease-out);
+}
 .sky-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sky-heading {
   position: relative;
@@ -74,15 +82,14 @@ h1, h2, h3 { text-wrap: balance; }
 .sky-summary small { color: var(--text-secondary); font-size: var(--font-description); }
 .sky-moon {
   position: absolute;
-  left: calc(65% - 28px);
-  bottom: 0;
+  left: calc(50% + 15% * (1 - var(--moon-progress)) * (1 - var(--moon-progress)) - 28px);
+  top: calc((100% - 53px) * (1 - var(--moon-progress)) + 8px * var(--moon-progress));
   width: 56px;
   height: 56px;
   overflow: visible;
-  transform: translateY(calc(3px - var(--progress) * 70px));
-  transition: transform var(--motion-moon) var(--ease-out);
-  filter: drop-shadow(0 0 7px var(--accent-glow)) drop-shadow(0 0 22px var(--accent-glow));
+  filter: drop-shadow(0 0 calc(3px + 4px * var(--moon-progress)) var(--accent-glow)) drop-shadow(0 0 calc(8px + 14px * var(--moon-progress)) var(--accent-glow));
 }
+.sky-moon__shadow { transform: translateX(calc(-48px * var(--moon-progress))); }
 .sky-landscape { position: absolute; bottom: 0; width: 100%; height: 68px; }
 .sky-header--today .sky-landscape { height: 64px; }
 .sky-reflection {
@@ -345,43 +352,6 @@ h1, h2, h3 { text-wrap: balance; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.capture { flex-wrap: wrap; gap: 0; padding: 10px var(--card-margin) 4px; }
-.capture__field-wrap { flex-basis: 100%; }
-.capture__field {
-  height: 52px;
-  padding: 13px 58px 13px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-capture);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: var(--font-input);
-  box-shadow: var(--shadow-surface);
-}
-.capture__field::placeholder { color: var(--text-secondary); }
-.capture__field:focus { border-color: var(--focus-ring); box-shadow: var(--shadow-surface); }
-.capture__submit {
-  top: 4px;
-  right: 4px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--clear);
-  color: var(--bg);
-  animation: none;
-}
-.capture__submit::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: inset 0 1px 2px var(--moon-highlight);
-}
-.capture__submit svg { position: relative; width: 23px; height: 23px; stroke-width: 2; }
-.capture__buckets { display: none; width: 100%; padding-top: 6px; gap: 6px; }
-.capture:focus-within .capture__buckets, .capture--has-value .capture__buckets { display: flex; }
-.capture-chip { min-height: 44px; padding: 0 13px; color: var(--text-secondary); font-size: var(--font-meta); font-weight: var(--weight-medium); letter-spacing: var(--tracking-meta); }
-.capture-chip.is-active { background: var(--surface-selected); border-color: var(--border-strong); color: var(--accent); }
 .tabs { padding: 3px 8px max(12px, env(safe-area-inset-bottom)); }
 .tab { min-height: 62px; padding: 14px 0 12px; }
 .tab span { color: var(--text-secondary); font-size: var(--font-tab); font-weight: var(--weight-medium); letter-spacing: var(--tracking-tab); }
@@ -400,6 +370,7 @@ h1, h2, h3 { text-wrap: balance; }
 .empty-stars { justify-content: flex-start; }
 .inline-action { min-height: 44px; margin-top: 8px; font-size: var(--font-meta); letter-spacing: var(--tracking-meta); }
 .pull-section { padding-top: 28px; }
+.pull-trigger { min-height: 44px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .goal-chips, .choice-chips { gap: 7px; }
 .goal-chip, .choice-chip { min-height: 44px; border-color: var(--border); border-radius: var(--radius-pill); font-size: var(--font-meta); letter-spacing: 0.04em; }
 .goal-chip { max-width: 100%; overflow-wrap: anywhere; }
@@ -450,7 +421,7 @@ h1, h2, h3 { text-wrap: balance; }
 .choice-chip.is-active { background: var(--accent-soft); }
 .primary-button, .danger-button { min-height: 48px; font-size: var(--font-description); font-weight: var(--weight-medium); border-radius: var(--radius-pill); }
 .text-button { min-height: 44px; color: var(--text-secondary); font-size: var(--font-meta); }
-.toast { bottom: calc(145px + env(safe-area-inset-bottom)); z-index: var(--z-toast); border-color: var(--border-strong); border-radius: var(--radius-card); background: var(--surface-selected); font-size: var(--font-description); box-shadow: var(--shadow-elevated); }
+.toast { bottom: calc(85px + env(safe-area-inset-bottom)); z-index: var(--z-toast); border-color: var(--border-strong); border-radius: var(--radius-card); background: var(--surface-selected); font-size: var(--font-description); box-shadow: var(--shadow-elevated); }
 .toast button { min-height: 44px; font-size: var(--font-meta); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -465,7 +436,6 @@ h1, h2, h3 { text-wrap: balance; }
 @media (max-width: 23rem) {
   .today-content, .future-content { padding-right: 16px; padding-left: 16px; }
   .page-screen { padding-right: 0; padding-left: 0; }
-  .capture { padding-right: var(--card-margin); padding-left: var(--card-margin); }
   .future-row { gap: 5px; }
   .future-row .drag-handle { width: 12px; }
   .do-today { padding: 7px 6px; font-size: 11px; letter-spacing: normal; }
@@ -476,7 +446,6 @@ h1, h2, h3 { text-wrap: balance; }
   .sky-header { height: 170px; }
   .sky-header--today { height: 232px; }
   .sky-heading { padding-top: max(20px, env(safe-area-inset-top)); }
-  .sky-moon { transform: translateY(calc(3px - var(--progress) * 46px)); }
   .sky-header--today .sky-landscape { height: 44px; }
   .tab { min-height: 50px; }
   .tonight { min-height: 56px; }
@@ -484,3 +453,19 @@ h1, h2, h3 { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* A short viewport must be able to scroll the header out of the way. */
+@media (max-height: 540px) {
+  .today-screen, .page-screen:not(.goals-screen) { overflow-y: auto; }
+  .today-screen .today-content, .page-screen:not(.goals-screen) .future-content { flex: none; overflow: visible; }
+}
+.app-shell.app-shell--keyboard { height: var(--keyboard-height); min-height: 0; }
+.app-shell--keyboard .today-screen, .app-shell--keyboard .page-screen:not(.goals-screen) { overflow-y: auto; }
+.app-shell--keyboard .today-screen .today-content,
+.app-shell--keyboard .page-screen:not(.goals-screen) .future-content { flex: none; overflow: visible; }
+
+/* List-native capture shares the real row geometry. */
+.inline-add-row { cursor: text; scroll-margin-block: 12px; }
+.inline-add-row > span { opacity: 0.5; pointer-events: none; }
+.inline-add-row input { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: none; color: var(--text-primary); font-size: max(16px, var(--font-task)); line-height: 1.45; }
+.future-row.inline-add-row input { padding-block: 14px; }

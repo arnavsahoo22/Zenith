@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .preview*.log
+.preview-checks/
 .chrome-smoke/
 zenith-mobile.png
 zenith-smoke.png

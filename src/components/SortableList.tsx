@@ -95,6 +95,7 @@ interface SortableListProps<T extends { id: string }> {
   onReorder: (fromIndex: number, toIndex: number) => void
   children: (item: T) => ReactNode
   renderOverlay: (item: T) => ReactNode
+  footer?: ReactNode
 }
 
 function haptic() {
@@ -107,6 +108,7 @@ export function SortableList<T extends { id: string }>({
   onReorder,
   children,
   renderOverlay,
+  footer,
 }: SortableListProps<T>) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
@@ -170,6 +172,7 @@ export function SortableList<T extends { id: string }>({
               </SortableItem>
             )
           })}
+          {footer}
         </div>
       </SortableContext>
       {typeof document !== 'undefined' && createPortal(

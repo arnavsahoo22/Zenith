@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Zenith mobile background diagnostic</title>
+<style>body { margin: 0; background: #fff; color: #111; font: 14px monospace; display: flex; } iframe { width: 390px; height: 844px; border: 0; flex: none; } pre { white-space: pre-wrap; padding: 16px; }</style>
+<iframe></iframe><pre>Running…</pre>
+<script type="module">
+// Refuse to overwrite a real app profile. Run only in a fresh, isolated test profile.
+if (localStorage.getItem('zenith.v1') && localStorage.getItem('zenith.browser-tests') !== 'isolated-fixture') {
+  document.querySelector('pre').textContent = 'STOP: use a fresh isolated browser profile; existing Zenith data was left untouched.';
+  throw new Error('Existing Zenith data in a non-test profile');
+}
+localStorage.setItem('zenith.browser-tests', 'isolated-fixture');
+
+const today = new Date().toLocaleDateString('en-CA');
+localStorage.setItem('zenith.v1', JSON.stringify({version:1,goals:[],now:[],later:[],buy:[],coming:[],rewards:{[today]:''},wins:{},touched:{},pulled:{}}));
+const frame = document.querySelector('iframe');
+frame.src = '/';
+await new Promise(resolve => frame.onload = resolve);
+const w = frame.contentWindow, d = w.document;
+while (!d.querySelector('.app-shell')) await new Promise(r=>setTimeout(r,50));
+const style = d.createElement('style');
+style.textContent = 'html { background: red !important; } body { background: lime !important; } #root { background: blue !important; } .app-shell { background: magenta !important; }';
+d.head.append(style);
+const samples=[];
+for (const [width,height] of [[390,844],[844,390],[390,460],[844,240]]) {
+  frame.style.width=width+'px';frame.style.height=height+'px';
+  await new Promise(r=>setTimeout(r,100));
+  samples.push({viewport:[width,height], boxes: [...d.querySelectorAll('html,body,#root,.app-shell,.app-frame,.dock')].map(el=>({element:el.tagName+'.'+el.className,top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,background:w.getComputedStyle(el).backgroundColor})), bottom:[1,width/2,width-2].map(x=>{const el=d.elementFromPoint(x,height-2);return {x,element:el?.tagName+'.'+el?.className,color:el&&w.getComputedStyle(el).backgroundColor};})});
+}
+frame.style.width='390px';frame.style.height='844px';
+document.querySelector('pre').textContent=JSON.stringify(samples,null,2);
+document.title='DIAGNOSTIC COMPLETE';
+</script>

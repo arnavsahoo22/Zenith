@@ -31,7 +31,7 @@ export function Sky({ goals, tasks = [], touched = [], variant = 'today', eyebro
   const paint = (name: string) => `url(#${id}-${name})`
 
   return (
-    <header className={`sky-header sky-header--${variant}`} style={{ '--progress': progress } as CSSProperties}>
+    <header className={`sky-header sky-header--${variant}`} style={{ '--progress': progress, '--moon-progress': progress } as CSSProperties}>
       <svg className="sky-art" viewBox="0 0 390 280" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <radialGradient id={`${id}-haze`} cx="53%" cy="100%" r="65%">
@@ -74,9 +74,9 @@ export function Sky({ goals, tasks = [], touched = [], variant = 'today', eyebro
               <stop offset="0.54" stopColor="var(--accent)" />
               <stop offset="1" stopColor="var(--moon-highlight)" />
             </linearGradient>
-            <mask id={`${id}-crescent`}>
+            <mask id={`${id}-crescent`} maskUnits="userSpaceOnUse" x="0" y="0" width="56" height="56">
               <circle cx="28" cy="28" r="26" fill="var(--white)" />
-              <ellipse cx="15" cy="24" rx="26" ry="28" fill="var(--black)" />
+              <circle className="sky-moon__shadow" cx="22" cy="28" r="26" fill="var(--black)" />
             </mask>
           </defs>
           <g mask={paint('crescent')}>

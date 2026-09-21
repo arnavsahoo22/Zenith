@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Zenith regression checks</title>
+<style>body { margin: 0; background: #fff; color: #111; font: 14px monospace; display: flex; } iframe { width: 390px; height: 844px; border: 0; flex: none; } pre { white-space: pre-wrap; padding: 16px; }</style>
+<iframe></iframe><pre>Running…</pre>
+<script type="module">
+// Refuse to overwrite a real app profile. Run only in a fresh, isolated test profile.
+if (localStorage.getItem('zenith.v1') && localStorage.getItem('zenith.browser-tests') !== 'isolated-fixture') {
+  document.querySelector('pre').textContent = 'STOP: use a fresh isolated browser profile; existing Zenith data was left untouched.';
+  throw new Error('Existing Zenith data in a non-test profile');
+}
+localStorage.setItem('zenith.browser-tests', 'isolated-fixture');
+
+const results = [];
+const output = document.querySelector('pre');
+const wait = (ms=80) => new Promise(r=>setTimeout(r,ms));
+const assert = (condition, label, detail='') => { results.push(`${condition ? 'PASS' : 'FAIL'} ${label}${detail ? ': '+detail : ''}`); output.textContent=results.join('\n'); if (!condition) throw Error(label); };
+const day = new Date().toLocaleDateString('en-CA');
+const task = (id,title) => ({id,title,goalId:null,done:false,notes:'',subtasks:[],day,pinned:false});
+const seed = {version:1,goals:[{id:'g1',name:'Health',note:'',color:'#9BE3C4',x:.1,y:.2},{id:'g2',name:'Learn',note:'',color:'#FFD27A',x:.4,y:.3}],now:[task('a','Alpha'),task('b','Beta'),task('c','Gamma')],later:[],buy:[],coming:[],rewards:{[day]:''},wins:{},touched:{},pulled:{}};
+localStorage.setItem('zenith.v1',JSON.stringify(seed));
+const frame=document.querySelector('iframe');frame.src='/';
+await new Promise(resolve=>frame.onload=resolve);
+const w=frame.contentWindow,d=w.document;
+while (!d.querySelector('.inline-add-row')) await wait();
+const saved=()=>JSON.parse(localStorage.getItem('zenith.v1'));
+const q=s=>d.querySelector(s);
+const click=async s=>{q(s).click();await wait();};
+const type=async (el,value)=>{Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new w.Event('input',{bubbles:true}));await wait();};
+const key=async (el,key,code=key)=>{el.dispatchEvent(new w.KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true}));await wait();};
+try {
+ await click('.pull-trigger');await click('.goal-chip');
+ assert(q('.goal-chip').getAttribute('aria-pressed')==='true','goal selects');
+ await type(q('.pull-form input'),'draft that must not create a task');
+ await click('.goal-chip');
+ assert(!q('.pull-form')&&!q('.goal-chip')&&saved().now.length===3,'same goal deselects and closes without creating a task');
+ await click('.pull-trigger');await click('.goal-chip');await click('.goal-chip:nth-child(2)');
+ assert(q('.goal-chip:nth-child(2)').getAttribute('aria-pressed')==='true'&&q('.pull-form input').value==='','different goal switches directly');
+ await click('.pull-trigger');assert(!q('.pull-form')&&!q('.goal-chip'),'trigger dismisses picker');
+ await click('.pull-trigger');await click('.goal-chip');
+ q('.sky-heading').dispatchEvent(new w.PointerEvent('pointerdown',{bubbles:true}));await wait();
+ assert(!q('.pull-form')&&!q('.goal-chip'),'outside tap dismisses picker');
+ await click('.pull-trigger');await click('.goal-chip');await key(q('.pull-form input'),'Escape');
+ assert(!q('.pull-form')&&!q('.goal-chip'),'Escape dismisses picker');
+ let input=q('.inline-add-row input');q('.inline-add-row').click();await wait();
+ assert(d.activeElement===input,'whole add row focuses input');
+ await type(input,'  First added  ');await key(input,'Enter');
+ assert(saved().now.at(-1).title==='First added'&&input.value===''&&d.activeElement===input,'Enter appends, trims, clears and retains focus');
+ await type(input,'Second added');await key(input,'Enter');input.blur();await wait();
+ assert(saved().now.filter(t=>t.title==='Second added').length===1,'repeat Enter then blur never duplicates');
+ input.focus();await type(input,'Blur added');input.blur();await wait();
+ assert(saved().now.at(-1).title==='Blur added','blur commits text');
+ const count=saved().now.length;input.focus();await type(input,'   ');await key(input,'Enter');input.blur();await wait();
+ assert(saved().now.length===count&&input.value==='','whitespace and empty blur create nothing');
+ assert(q('.task-list').lastElementChild.classList.contains('inline-add-row'),'Today add row stays last');
+ assert(parseFloat(w.getComputedStyle(input).fontSize)>=16,'input font avoids iOS zoom');
+ assert(!q('.capture')&&!q('.capture__field'),'bottom capture removed');
+ await click('.tab:nth-child(2)');
+ input=q('.inline-add-row input');assert(input&&input.value==='','empty Later has independent add row');
+ input.focus();await type(input,'Later one');await key(input,'Enter');await type(input,'Later two');await key(input,'Enter');
+ assert(saved().later.map(t=>t.title).join(',')==='Later one,Later two','Later additions append above add row');
+ input.blur();await click('.segmented button:nth-child(2)');input=q('.inline-add-row input');
+ assert(input.value===''&&input.placeholder==='Add an item…','To Buy has independent empty row and item placeholder');
+ input.focus();await type(input,'Buy one');await key(input,'Enter');await type(input,'Buy two');input.blur();await wait();
+ assert(saved().buy.map(t=>t.title).join(',')==='Buy one,Buy two'&&saved().later.length===2,'To Buy Enter and blur append only to To Buy');
+ const reorder=async (selector,collection)=>{
+  const original=saved()[collection].map(t=>t.id);const handle=q(selector);handle.focus();
+  await key(handle,' ','Space');await key(handle,'ArrowDown');await key(handle,' ','Space');await wait(300);
+  assert(saved()[collection][0].id===original[1]&&saved()[collection][1].id===original[0],collection+' keyboard drag reorders');
+ };
+ await reorder('.future-row .drag-handle','buy');
+ await click('.segmented button:first-child');await reorder('.future-row .drag-handle','later');
+ await click('.tab:first-child');await reorder('.task-row .drag-handle','now');
+ const pointerReorder=async (touch=false)=>{
+  const before=saved().now.map(t=>t.id);const handle=q('.task-row .drag-handle');const target=d.querySelectorAll('.task-row .drag-handle')[1];
+  handle.scrollIntoView({block:'nearest'});await wait();
+  const start=handle.getBoundingClientRect(),end=target.getBoundingClientRect();const x=start.left+start.width/2,y=start.top+start.height/2,dy=end.top-start.top;
+  if(touch){
+   const point=(cy)=>new w.Touch({identifier:1,target:handle,clientX:x,clientY:cy,pageX:x,pageY:cy,screenX:x,screenY:cy});
+   handle.dispatchEvent(new w.TouchEvent('touchstart',{bubbles:true,cancelable:true,touches:[point(y)],changedTouches:[point(y)]}));await wait(200);
+   handle.dispatchEvent(new w.TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[point(y+dy)],changedTouches:[point(y+dy)]}));await wait();
+   handle.dispatchEvent(new w.TouchEvent('touchend',{bubbles:true,cancelable:true,touches:[],changedTouches:[point(y+dy)]}));
+  }else{
+   handle.dispatchEvent(new w.MouseEvent('mousedown',{button:0,buttons:1,clientX:x,clientY:y,bubbles:true}));
+   d.dispatchEvent(new w.MouseEvent('mousemove',{buttons:1,clientX:x,clientY:y+8,bubbles:true}));await wait();
+   d.dispatchEvent(new w.MouseEvent('mousemove',{buttons:1,clientX:x,clientY:y+dy,bubbles:true}));await wait();
+   d.dispatchEvent(new w.MouseEvent('mouseup',{button:0,clientX:x,clientY:y+dy,bubbles:true}));
+  }
+  await wait(300);for(const animation of d.getAnimations())if(animation.effect.getTiming().iterations!==Infinity)animation.finish();await wait();
+  assert(saved().now[0].id===before[1]&&saved().now[1].id===before[0],(touch?'touch':'mouse')+' drag reorders Today');
+ };
+ await pointerReorder();await pointerReorder(true);
+ let sky=q('.sky-header');await wait(800);
+ assert(Math.abs(parseFloat(w.getComputedStyle(sky).getPropertyValue('--moon-progress')))<.001,'zero completion is crescent at horizon');
+ const initial=q('.sky-moon').getBoundingClientRect();
+ await click('.task-check');await wait(850);
+ const anims=sky.getAnimations(); results.push('Moon animation evidence '+JSON.stringify({progress:w.getComputedStyle(sky).getPropertyValue('--moon-progress'),target:sky.style.getPropertyValue('--moon-progress'),anims:anims.map(a=>({time:a.currentTime,duration:a.effect.getTiming().duration}))})); for(const a of anims){a.pause();a.currentTime=350;}
+ const midway=parseFloat(w.getComputedStyle(sky).getPropertyValue('--moon-progress'));assert(midway>0&&midway<1/6,'moon transition interpolates continuously');for(const a of anims)a.finish();
+ const partial=q('.sky-moon').getBoundingClientRect();
+ assert(partial.top<initial.top&&w.getComputedStyle(q('.sky-moon__shadow')).transform!=='none','partial progress moves moon and mask');
+ for(const button of d.querySelectorAll('.task-row:not(.task-row--done):not(.inline-add-row) .task-check')) {button.click();await wait();}
+ await wait(1000);
+ for(const a of sky.getAnimations())a.finish();
+ const full=q('.sky-moon').getBoundingClientRect(),header=sky.getBoundingClientRect();
+ assert(Math.abs(full.left+full.width/2-(header.left+header.width/2))<1&&Math.abs(full.top-header.top-8)<1,'full moon reaches top center');
+ assert(w.getComputedStyle(q('.sky-moon__shadow')).transform==='matrix(1, 0, 0, 1, -48, 0)','full moon mask clears entire disc');
+ for(const [width,height] of [[390,844],[844,390],[390,460],[844,240]]){
+  frame.style.width=width+'px';frame.style.height=height+'px';await wait();
+  const add=q('.inline-add-row input');add.focus();add.scrollIntoView({block:'nearest'});await wait();
+  const r=add.getBoundingClientRect(),dock=q('.dock').getBoundingClientRect();
+  assert(r.top>=0&&r.bottom<=dock.top+1,`add row visible at ${width}x${height}`,JSON.stringify({top:r.top,bottom:r.bottom,dock:dock.top}));
+  add.blur();
+ }
+ frame.style.width='390px';frame.style.height='844px';await wait();
+ const ancestors=[];for(let el=q('.task-list').parentElement;el;el=el.parentElement)ancestors.push(w.getComputedStyle(el).transform);
+ assert(ancestors.every(v=>v==='none'),'moon creates no transformed drag ancestors');
+ document.title='REGRESSION PASSED';
+} catch(error){results.push('ERROR '+error.stack);output.textContent=results.join('\n');document.title='REGRESSION FAILED';}
+</script>

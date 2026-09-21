@@ -5,6 +5,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react'
+import { InlineAddRow } from './components/InlineAddRow'
 import { Sky } from './components/Sky'
 import { Sheet } from './components/Sheet'
 import { TaskDetail } from './components/TaskDetail'
@@ -79,8 +80,6 @@ function App() {
   const dataRef = useRef(data)
   const [tab, setTab] = useState<TabKey>('today')
   const [laterSection, setLaterSection] = useState<LaterSection>('todo')
-  const [capture, setCapture] = useState('')
-  const [captureBucket, setCaptureBucket] = useState<CaptureBucket>('today')
   const [pullGoal, setPullGoal] = useState<string | null>(null)
   const [pullText, setPullText] = useState('')
   const [newGoal, setNewGoal] = useState('')
@@ -94,7 +93,6 @@ function App() {
   const [rewardOpen, setRewardOpen] = useState(
     () => !Object.prototype.hasOwnProperty.call(data.rewards, localDateKey()),
   )
-  const captureRef = useRef<HTMLInputElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
   const dayRef = useRef(localDateKey())
   const taskDetailHistoryRef = useRef(false)
@@ -240,20 +238,11 @@ function App() {
         })
         if (goalId) draft.pulled[goalId] = today
       } else {
-        draft[bucket].unshift({ id: newId(), title, goalId, done: false, notes: '', subtasks: [] })
+        draft[bucket].push({ id: newId(), title, goalId, done: false, notes: '', subtasks: [] })
       }
     })
     haptic()
     return true
-  }
-
-  const submitCapture = (event?: FormEvent) => {
-    event?.preventDefault()
-    if (!addTask(captureBucket, capture)) return
-    const destination = captureBucket === 'today' ? 'Today' : captureBucket === 'later' ? 'Future' : 'To buy'
-    setCapture('')
-    showToast(`Added to ${destination}.`)
-    window.setTimeout(() => captureRef.current?.focus(), 0)
   }
 
   const toggleToday = (task: NowTask) => {
@@ -672,6 +661,8 @@ function App() {
 
   const changeTab = (next: TabKey) => {
     if (next === tab) return
+    setPullGoal(null)
+    setPullText('')
     setTab(next)
     haptic()
   }
@@ -702,21 +693,22 @@ function App() {
                 onReorder={reorderToday}
                 onDelete={deleteToday}
                 onSelectGoal={(goalId) => {
-                  setPullGoal(goalId)
+                  setPullGoal((current) => current === goalId ? null : goalId)
                   setPullText('')
                 }}
                 onPullText={setPullText}
                 onCommitPull={() => {
-                  if (!selectedGoal || !addTask('today', pullText, selectedGoal.id)) return
+                  if (!selectedGoal || !addTask('today', pullText, selectedGoal.id)) return false
                   setPullGoal(null)
                   setPullText('')
                   showToast(`Added for ${selectedGoal.name}.`)
+                  return true
                 }}
                 onOpenComing={() => {
                   setTab('later')
                   setLaterSection('coming')
                 }}
-                onFocusCapture={() => captureRef.current?.focus()}
+                onAdd={(title) => addTask('today', title)}
               />
             )}
 
@@ -733,10 +725,7 @@ function App() {
                 onAddComing={() => setComingEditor({ title: '', date: localDateKey() })}
                 onEditComing={(item) => setComingEditor({ id: item.id, title: item.title, date: item.date })}
                 onDeleteComing={deleteComing}
-                onFocusCapture={(bucket) => {
-                  setCaptureBucket(bucket)
-                  captureRef.current?.focus()
-                }}
+                onAdd={addTask}
               />
             )}
 
@@ -761,42 +750,6 @@ function App() {
         </section>
 
         <footer className="dock">
-          <form className={`capture ${capture ? 'capture--has-value' : ''}`} onSubmit={submitCapture}>
-            <div className="capture__field-wrap">
-              <input
-                ref={captureRef}
-                value={capture}
-                onChange={(event) => setCapture(event.target.value)}
-                className="capture__field"
-                placeholder={captureBucket === 'buy' ? 'Add something to buy...' : 'Capture anything...'}
-                aria-label="Capture a task"
-                enterKeyHint="done"
-              />
-                <button type="submit" className="capture__submit" aria-label="Add item" disabled={!capture.trim()}>
-                  <PlusIcon />
-                </button>
-            </div>
-            <div className="capture__buckets" aria-label="Capture destination">
-              {([
-                ['today', 'Today'],
-                ['later', 'Later'],
-                ['buy', 'Buy'],
-              ] as [CaptureBucket, string][]).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`capture-chip ${captureBucket === key ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setCaptureBucket(key)
-                    captureRef.current?.focus()
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </form>
-
           <nav className="tabs" aria-label="Primary navigation">
             {([
               ['today', 'Today'],
@@ -953,11 +906,11 @@ interface TodayScreenProps {
   onOpenTask: (task: NowTask) => void
   onReorder: (fromIndex: number, toIndex: number) => void
   onDelete: (task: NowTask) => void
-  onSelectGoal: (goalId: string) => void
+  onSelectGoal: (goalId: string | null) => void
   onPullText: (value: string) => void
-  onCommitPull: () => void
+  onCommitPull: () => boolean
   onOpenComing: () => void
-  onFocusCapture: () => void
+  onAdd: (title: string) => boolean
 }
 
 function TodayScreen({
@@ -980,13 +933,38 @@ function TodayScreen({
   onPullText,
   onCommitPull,
   onOpenComing,
-  onFocusCapture,
+  onAdd,
 }: TodayScreenProps) {
   const days = nextUp ? daysFromToday(nextUp.date) : 0
+  const addInputRef = useRef<HTMLInputElement>(null)
   const pullInputRef = useRef<HTMLInputElement>(null)
+  const pullSectionRef = useRef<HTMLElement>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
-    if (selectedGoal) window.setTimeout(() => pullInputRef.current?.focus(), 30)
+    if (!pickerOpen) return
+    const dismiss = () => {
+      setPickerOpen(false)
+      onSelectGoal(null)
+    }
+    const handleOutside = (event: PointerEvent) => {
+      if (!pullSectionRef.current?.contains(event.target as Node)) dismiss()
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismiss()
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [pickerOpen, onSelectGoal])
+
+  useEffect(() => {
+    if (!selectedGoal) return
+    const timer = window.setTimeout(() => pullInputRef.current?.focus(), 30)
+    return () => window.clearTimeout(timer)
   }, [selectedGoal])
 
   return (
@@ -1007,6 +985,7 @@ function TodayScreen({
         <SortableList
           items={tasks}
           className="task-list"
+          footer={<InlineAddRow variant="today" inputRef={addInputRef} onAdd={onAdd} />}
           onReorder={onReorder}
           renderOverlay={(task) => (
             <TodayTaskRow
@@ -1038,13 +1017,21 @@ function TodayScreen({
             <div className="empty-orbit" aria-hidden="true"><span /></div>
             <h2>The sky is clear.</h2>
             <p>Capture what needs doing. Keep Today light enough to trust.</p>
-            <button type="button" className="inline-action" onClick={onFocusCapture}>Capture your first task <ArrowRightIcon /></button>
+            <button type="button" className="inline-action" onClick={() => addInputRef.current?.focus()}>Capture your first task <ArrowRightIcon /></button>
           </div>
         )}
 
-        <section className="pull-section">
-          <div className="section-kicker">PULL FROM A GOAL</div>
-          {data.goals.length ? (
+        <section className="pull-section" ref={pullSectionRef}>
+          <button
+            type="button"
+            className="section-kicker pull-trigger"
+            aria-expanded={pickerOpen}
+            onClick={() => {
+              setPickerOpen((open) => !open)
+              onSelectGoal(null)
+            }}
+          >PULL FROM A GOAL</button>
+          {pickerOpen && (data.goals.length ? (
             <>
               <div className="goal-chips">
                 {data.goals.map((goal) => (
@@ -1053,7 +1040,11 @@ function TodayScreen({
                     type="button"
                     className={`goal-chip ${selectedGoal?.id === goal.id ? 'is-active' : ''}`}
                     style={{ '--goal-color': goal.color } as React.CSSProperties}
-                    onClick={() => onSelectGoal(goal.id)}
+                    aria-pressed={selectedGoal?.id === goal.id}
+                    onClick={() => {
+                      if (selectedGoal?.id === goal.id) setPickerOpen(false)
+                      onSelectGoal(goal.id)
+                    }}
                   >
                     <PlusIcon /> {goal.name}
                   </button>
@@ -1064,7 +1055,7 @@ function TodayScreen({
                   className="pull-form"
                   onSubmit={(event) => {
                     event.preventDefault()
-                    onCommitPull()
+                    if (onCommitPull()) setPickerOpen(false)
                   }}
                 >
                   <span className="pull-form__dot" style={{ background: selectedGoal.color }} />
@@ -1081,7 +1072,7 @@ function TodayScreen({
             </>
           ) : (
             <p className="section-empty">Your goals will appear here as one-tap shortcuts.</p>
-          )}
+          ))}
         </section>
 
         {nextUp && (
@@ -1109,7 +1100,7 @@ interface FutureScreenProps {
   onAddComing: () => void
   onEditComing: (item: ComingItem) => void
   onDeleteComing: (item: ComingItem) => void
-  onFocusCapture: (bucket: CaptureBucket) => void
+  onAdd: (bucket: CaptureBucket, title: string) => boolean
 }
 
 function FutureScreen({
@@ -1124,8 +1115,9 @@ function FutureScreen({
   onAddComing,
   onEditComing,
   onDeleteComing,
-  onFocusCapture,
+  onAdd,
 }: FutureScreenProps) {
+  const addInputRef = useRef<HTMLInputElement>(null)
   const collection = section === 'buy' ? 'buy' : 'later'
   const list = data[collection]
   const coming = data.coming.slice().sort((a, b) => a.date.localeCompare(b.date))
@@ -1160,6 +1152,7 @@ function FutureScreen({
             <SortableList
               items={list}
               className="future-list"
+              footer={<InlineAddRow key={collection} variant={collection} inputRef={addInputRef} onAdd={(title) => onAdd(collection, title)} />}
               onReorder={(fromIndex, toIndex) => onReorder(collection, fromIndex, toIndex)}
               renderOverlay={(item) => (
                 <FutureTaskRow
@@ -1185,7 +1178,7 @@ function FutureScreen({
               <div className="empty-state empty-state--section">
                 <h2>{section === 'buy' ? 'Nothing to pick up.' : 'Nothing waiting.'}</h2>
                 <p>{section === 'buy' ? 'The next time you’re at a store, this is the list you open.' : 'Everything you’re not doing yet lands here. Punt freely—that’s the point.'}</p>
-                <button type="button" className="inline-action" onClick={() => onFocusCapture(section === 'buy' ? 'buy' : 'later')}>
+                <button type="button" className="inline-action" onClick={() => addInputRef.current?.focus()}>
                   Add something <PlusIcon />
                 </button>
               </div>

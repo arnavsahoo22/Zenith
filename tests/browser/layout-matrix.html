@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Zenith layout matrix</title>
+<style>body{margin:0;background:white;color:black;font:14px monospace;display:flex}iframe{width:390px;height:844px;border:0;flex:none}pre{white-space:pre-wrap;padding:12px}</style>
+<iframe></iframe><pre>Running…</pre>
+<script type="module">
+// Refuse to overwrite a real app profile. Run only in a fresh, isolated test profile.
+if (localStorage.getItem('zenith.v1') && localStorage.getItem('zenith.browser-tests') !== 'isolated-fixture') {
+  document.querySelector('pre').textContent = 'STOP: use a fresh isolated browser profile; existing Zenith data was left untouched.';
+  throw new Error('Existing Zenith data in a non-test profile');
+}
+localStorage.setItem('zenith.browser-tests', 'isolated-fixture');
+
+const frame=document.querySelector('iframe'),out=document.querySelector('pre'),results=[];
+const wait=(ms=70)=>new Promise(r=>setTimeout(r,ms));
+const assert=(condition,label)=>{results.push((condition?'PASS ':'FAIL ')+label);out.textContent=results.join('\n');if(!condition)throw Error(label);};
+const day=new Date().toLocaleDateString('en-CA');
+const task=i=>({id:'task-'+i,title:'Test task '+i,goalId:null,done:false,notes:'',subtasks:[],day,pinned:false});
+try{
+for(const size of [0,2,40]){
+ const items=Array.from({length:size},(_,i)=>task(i));
+ localStorage.setItem('zenith.v1',JSON.stringify({version:1,goals:[],now:items,later:items,buy:items,coming:[],rewards:{[day]:''},wins:{},touched:{},pulled:{}}));
+ frame.src='/?test='+size;await new Promise(r=>frame.onload=r);const w=frame.contentWindow,d=w.document;
+ while(!d.querySelector('.inline-add-row'))await wait();
+ const q=s=>d.querySelector(s),click=async s=>{q(s).click();await wait();};
+ if(size===0)assert(w.getComputedStyle(q('.sky-header')).getPropertyValue('--moon-progress')==='0','zero tasks means zero progress');
+ for(const list of ['Today','Later','To Buy']){
+  if(list==='Later')await click('.tab:nth-child(2)');
+  if(list==='To Buy')await click('.segmented button:nth-child(2)');
+  for(const [width,height] of [[390,844],[844,390],[390,460],[844,240]]){
+   frame.style.width=width+'px';frame.style.height=height+'px';await wait();
+   for(const el of d.querySelectorAll('.today-content,.future-content,.today-screen,.page-screen'))el.scrollTop=0;
+   let dock=q('.dock').getBoundingClientRect();
+   assert(Math.abs(dock.bottom-height)<1,`${list}/${size}/${width}x${height}: top scroll has no footer gap`);
+   const input=q('.inline-add-row input');input.focus();await wait();input.scrollIntoView({block:'nearest'});await wait();
+   const row=input.getBoundingClientRect();dock=q('.dock').getBoundingClientRect();
+   assert(row.top>=0&&row.bottom<=dock.top+1,`${list}/${size}/${width}x${height}: focused add row visible`);
+   for(const el of d.querySelectorAll('.today-content,.future-content,.today-screen,.page-screen'))el.scrollTop=el.scrollHeight;
+   assert(Math.abs(q('.dock').getBoundingClientRect().bottom-height)<1,`${list}/${size}/${width}x${height}: bottom scroll has no footer gap`);
+   input.blur();await wait();
+  }
+ }
+ if(size===2){
+  frame.style.width='390px';frame.style.height='844px';await click('.tab:first-child');await wait();
+  const viewport=w.visualViewport;
+  Object.defineProperty(viewport,'height',{configurable:true,value:460});
+  const input=q('.inline-add-row input');input.focus();viewport.dispatchEvent(new w.Event('resize'));await wait();
+  assert(q('.app-shell').classList.contains('app-shell--keyboard')&&q('.app-shell').getBoundingClientRect().height===460,'visual viewport keyboard event sizes shell to visible area');
+  const row=input.getBoundingClientRect();assert(row.top>=0&&row.bottom<=q('.dock').getBoundingClientRect().top+1,'visual viewport keyboard event reveals add row');
+  input.blur();await wait();assert(q('.app-shell').getBoundingClientRect().height===844,'blur restores full viewport height');
+  delete viewport.height;
+  if(w.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   await click('.task-check');
+   assert(w.getComputedStyle(q('.sky-header')).getPropertyValue('--moon-progress')==='0.5'&&q('.sky-header').getAnimations().length===0,'reduced motion snaps position and phase together');
+  }
+ }
+}
+document.title='LAYOUT MATRIX PASSED';
+}catch(e){results.push('ERROR '+e.stack);out.textContent=results.join('\n');document.title='LAYOUT MATRIX FAILED';}
+</script>
